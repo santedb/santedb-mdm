@@ -30,6 +30,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Interfaces;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Model.Security;
 using SanteDB.Core.Model.Serialization;
 using SanteDB.Core.Security;
 using SanteDB.Core.Security.Claims;
@@ -1122,6 +1123,25 @@ namespace SanteDB.Persistence.MDM.Services.Resources
                             //oldMasterRec.StatusConceptKey = StatusKeys.Inactive;
                             oldMasterRec.BatchOperation = BatchOperationType.Delete;
                             yield return oldMasterRec;
+
+                            // Copy any identifiers which were on the old master which are not on the new master (preserve generated identifiers for resolution)
+                            var survivorMaster = this.GetRaw(masterKey) as Entity;
+                            foreach (var ident in oldMasterRec.LoadCollection(o => o.Identifiers).Where(o => !survivorMaster.LoadCollection(s => s.Identifiers).Any(s => s.SemanticEquals(o))))
+                            {
+                                ident.BatchOperation = BatchOperationType.Delete;
+                                yield return ident;
+                                yield return new EntityIdentifier(ident.IdentityDomain, ident.Value)
+                                {
+                                    IssueDate = ident.IssueDate,
+                                    SourceEntityKey = masterKey,
+                                    CheckDigit = ident.CheckDigit,
+                                    ExpiryDate = ident.ExpiryDate,
+                                    IdentifierTypeKey = ident.IdentifierTypeKey,
+                                    Reliability = IdentifierReliability.Informative,
+                                    ExternalKey = $"$mdm.rl.{oldMasterRec.Key}"
+                                };
+                            }
+
                             //yield return new EntityRelationship(EntityRelationshipTypeKeys.Replaces, masterKey, oldMasterRec.Key, MdmConstants.SystemClassification)
                             //{
                             //    BatchOperation = BatchOperationType.InsertOrUpdate
@@ -1397,15 +1417,33 @@ namespace SanteDB.Persistence.MDM.Services.Resources
             }
 
             // Identifiers for the victim are obsoleted and migrated
-            foreach (var ident in victimData.LoadCollection(o => o.Identifiers).Where(o => !survivorData.LoadCollection(s => s.Identifiers).Any(s => !s.SemanticEquals(o))))
+            foreach (var ident in victimData.LoadCollection(o => o.Identifiers).Where(o => !survivorData.LoadCollection(s => s.Identifiers).Any(s => s.SemanticEquals(o))))
             {
                 ident.BatchOperation = BatchOperationType.Delete;
                 yield return ident;
                 yield return new EntityIdentifier(ident.IdentityDomain, ident.Value)
                 {
                     IssueDate = ident.IssueDate,
-                    SourceEntityKey = survivorKey
+                    SourceEntityKey = survivorKey,
+                    CheckDigit = ident.CheckDigit,
+                    ExpiryDate = ident.ExpiryDate,
+                    IdentifierTypeKey = ident.IdentifierTypeKey,
+                    Reliability = IdentifierReliability.Informative,
+                    ExternalKey = $"$mdm.rl.{victimKey}"
                 };
+            }
+
+            // Security policies are mapped and copied
+            if(victimData.LoadProperty(o=>o.Policies).Any())
+            {
+                foreach(var pol in victimData.Policies.Where(p=>!survivorData.LoadProperty(a=>a.Policies).Any(a=>a.PolicyKey == p.PolicyKey))) {
+                    yield return new SecurityPolicyInstance()
+                    {
+                        SourceEntityKey = survivorKey,
+                        PolicyKey = pol.PolicyKey,
+                        GrantType = pol.GrantType
+                    };
+                }
             }
         }
 

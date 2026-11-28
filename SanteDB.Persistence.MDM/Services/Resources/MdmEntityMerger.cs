@@ -30,6 +30,7 @@ using SanteDB.Core.Model.DataTypes;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Model.Interfaces;
 using SanteDB.Core.Model.Query;
+using SanteDB.Core.Model.Security;
 using SanteDB.Core.Security;
 using SanteDB.Core.Security.Services;
 using SanteDB.Core.Services;
@@ -440,9 +441,22 @@ namespace SanteDB.Persistence.MDM.Services.Resources
                             {
                                 SourceEntityKey = survivor.Key,
                                 IssueDate = o.IssueDate,
-                                ExpiryDate = o.ExpiryDate
+                                ExpiryDate = o.ExpiryDate,
+                                CheckDigit = o.CheckDigit,
+                                IdentifierTypeKey = o.IdentifierTypeKey,
+                                Reliability = o.Reliability
                             })
                         );
+
+                        //// Copy any privacy policies 
+                        //transactionBundle.AddRange(
+                        //    victim.LoadProperty(o => o.Policies).Where(i => !survivor.LoadProperty(o => o.Policies).Any(e => e.SemanticEquals(i))).Select(o => new SecurityPolicyInstance()
+                        //    {
+                        //        SourceEntityKey = survivorKey,
+                        //        PolicyKey = o.PolicyKey,
+                        //        GrantType = o.GrantType
+                        //    })
+                        //);
 
                         // Remove links from victim
                         foreach (var rel in this.m_dataManager.GetAllMdmAssociations(victim.Key.Value).OfType<EntityRelationship>())
