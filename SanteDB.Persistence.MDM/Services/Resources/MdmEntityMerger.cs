@@ -587,29 +587,33 @@ namespace SanteDB.Persistence.MDM.Services.Resources
                     this.m_matchingCancelationRequested = false;
                     try
                     {
-                        var recordsToProcess = this.m_entityPersistence.Query(o => StatusKeys.ActiveStates.Contains(o.StatusConceptKey.Value) && o.DeterminerConceptKey != MdmConstants.RecordOfTruthDeterminer, AuthenticationContext.SystemPrincipal);
-                        var totalRecords = recordsToProcess.Count();
-                        var rps = 0.0f;
-                        var sw = new Stopwatch();
-                        var nRecordsLoaded = 0;
-                        sw.Start();
-
                         using (DataPersistenceControlContext.Create(LoadMode.QuickLoad))
                         {
-                            foreach (var itm in recordsToProcess)
-                            {
-                                this.ProgressChanged?.Invoke(this, new ProgressChangedEventArgs(nameof(DetectGlobalMergeCandidates), nRecordsLoaded++ / (float)totalRecords, $"Matching {matchContext.RecordsProcessed} recs @ {rps:#.#} r/s"));
-                                rps = 1000.0f * (float)matchContext.RecordsProcessed / (float)sw.ElapsedMilliseconds;
-                                matchContext.QueueLoadedRecord(itm);
-                                if (this.m_matchingCancelationRequested)
-                                {
-                                    break;
-                                }
+                            var recordsToProcess = this.m_entityPersistence.Query(o => StatusKeys.ActiveStates.Contains(o.StatusConceptKey.Value) && o.DeterminerConceptKey != MdmConstants.RecordOfTruthDeterminer, AuthenticationContext.SystemPrincipal);
+                            var totalRecords = recordsToProcess.Count();
+                            var rps = 0.0f;
+                            var sw = new Stopwatch();
+                            var nRecordsLoaded = 0;
+                            sw.Start();
 
+                            using (DataPersistenceControlContext.Create(LoadMode.QuickLoad))
+                            {
+                                foreach (var itm in recordsToProcess)
+                                {
+                                    this.ProgressChanged?.Invoke(this, new ProgressChangedEventArgs(nameof(DetectGlobalMergeCandidates), nRecordsLoaded++ / (float)totalRecords, $"Matching {matchContext.RecordsProcessed} recs @ {rps:#.#} r/s"));
+                                    rps = 1000.0f * (float)matchContext.RecordsProcessed / (float)sw.ElapsedMilliseconds;
+                                    matchContext.QueueLoadedRecord(itm);
+                                    if (this.m_matchingCancelationRequested)
+                                    {
+                                        break;
+                                    }
+
+                                }
                             }
+                            sw.Stop();
+
                         }
 
-                        sw.Stop();
                     }
                     catch (Exception e)
                     {

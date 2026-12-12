@@ -24,6 +24,7 @@ using SanteDB.Core;
 using SanteDB.Core.Matching;
 using SanteDB.Core.Model.Entities;
 using SanteDB.Core.Services;
+using SanteDB.Messaging.FHIR;
 using SanteDB.Messaging.FHIR.Extensions;
 using System;
 using System.Collections.Generic;
@@ -50,7 +51,7 @@ namespace SanteDB.Persistence.MDM.Rest.FHIR
         /// <summary>
         /// Gets the URI where this operation is defined.
         /// </summary>
-        public Uri Uri => new Uri("OperationDefinition/mdm-query-links", UriKind.Relative);
+        public Uri Uri => new Uri(FhirConstants.SanteDBProfile + "/OperationDefinition/mdm-query-links", UriKind.Relative);
 
         /// <summary>
         /// The type that this operation handler applies to (or null if it applies to all)
