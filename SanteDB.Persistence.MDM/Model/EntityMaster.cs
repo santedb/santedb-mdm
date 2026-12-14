@@ -245,7 +245,7 @@ namespace SanteDB.Persistence.MDM.Model
             // Is there a relationship which is the record of truth
             var pep = ApplicationServiceContext.Current.GetService<IPrivacyEnforcementService>();
             var locals = this.LocalRecords.Select(o => pep != null ? pep.Apply(o, principal) : o).OfType<T>().ToArray();
-            master.Policies = this.m_masterRecord.Policies.Select(o=> {
+            master.Policies = this.m_masterRecord.LoadProperty(o=>o.Policies).Select(o=> {
                 o.SourceEntityKey = this.m_masterRecord.Key;
                 return o;
             }).Concat(this.LocalRecords.SelectMany(o => (o as Entity).Policies.Select(p=>
